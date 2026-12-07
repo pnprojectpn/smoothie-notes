@@ -24,10 +24,17 @@ function guessLabelFields(dataList,text){
  if(!brand&&lines.length>1)brand=lines[0];
  if(!product&&lines.length>1)product=lines.find(l=>l!==brand);
  let guessed=[];
+ // Recover common brand names when OCR makes a one-character mistake (for example Jig0 -> Jigo).
+ const searchable=(text+' '+lines.map(l=>l.text).join(' ')).toLowerCase().replace(/[0]/g,'o').replace(/[1|]/g,'i').replace(/[5]/g,'s').replace(/[^a-z\u0E00-\u0E7F]+/g,' ');
+ const brandAliases=[['จิโกะ (Jigo)',['jigo','จิโกะ','จิโก']],['มาลี (Malee)',[' malee ','มาลี']],['ทิปโก้ (Tipco)',['tipco','ทิปโก้','ทิปโก']],['ดอยคำ (Doi Kham)',['doi kham','ดอยคำ']],['ดัชมิลล์ (Dutch Mill)',['dutch mill','ดัชมิลล์']],['ฮูเร่ (Hooray)',['hooray','ฮูเร่']],['ยูเอฟซี (UFC)',['ufc','ยูเอฟซี']],['ชบา (Chabaa)',['chabaa','ชบา']]];
+ const knownBrand=brandAliases.find(([,aliases])=>aliases.some(a=>searchable.includes(a.trim().toLowerCase())));
+ if(knownBrand){brand={text:knownBrand[0]};}
+ const hasKale=/\bkale\b|เคล/.test(searchable),hasSmoothie=/smoothie|สมูทตี้/.test(searchable);
+ if(hasKale&&hasSmoothie)product={text:'Kale Smoothie (สมูทตี้เคล)'};
  if(brand&&fillGuess('brand',brand.text))guessed.push('แบรนด์');
  if(product&&fillGuess('product',product.text))guessed.push('ชื่อสินค้า');
  const flavorMap=[['เคล',['เคล','kale']],['เบอร์รีรวม',['เบอร์รีรวม','เบอร์รี่รวม','mixed berries','mixed berry','forest berries']],['ราสป์เบอร์รี',['ราสป์เบอร์รี','raspberry']],['แบล็กเบอร์รี',['แบล็กเบอร์รี','blackberry']],['มัลเบอร์รี',['มัลเบอร์รี','mulberry']],['แครนเบอร์รี',['แครนเบอร์รี','cranberry']],['มะม่วง',['มะม่วง','mango']],['สตรอว์เบอร์รี',['สตรอว์เบอร์รี','สตรอเบอร์รี','strawberry']],['กล้วย',['กล้วย','banana']],['เสาวรส',['เสาวรส','passion fruit']],['สับปะรด',['สับปะรด','pineapple']],['แอปเปิล',['แอปเปิล','apple']],['บลูเบอร์รี',['บลูเบอร์รี','blueberry']],['เบอร์รี',['เบอร์รี','berry']],['ส้ม',['ส้ม','orange']],['พีช',['พีช','peach']],['กีวี',['กีวี','kiwi']],['มะพร้าว',['มะพร้าว','coconut']],['อะโวคาโด',['อะโวคาโด','avocado']],['ผักโขม',['ผักโขม','spinach']]];
- let titleLines=lines.filter(l=>!l.height||l.y<l.height*.62),source=titleLines.map(x=>x.text).join(' ')+' '+(product?.text||''),found=flavorMap.filter(([,terms])=>terms.some(t=>new RegExp(t.match(/^[a-z ]+$/i)?'\\b'+t.replace(/ /g,'\\s+')+'\\b':t,'i').test(source))).map(([name])=>name);
+ let titleLines=lines.filter(l=>!l.height||l.y<l.height*.75),source=searchable+' '+titleLines.map(x=>x.text).join(' ')+' '+(product?.text||''),found=flavorMap.filter(([,terms])=>terms.some(t=>new RegExp(t.match(/^[a-z ]+$/i)?'\\b'+t.replace(/ /g,'\\s+')+'\\b':t,'i').test(source))).map(([name])=>name);
  if(found.length&&fillGuess('flavor',[...new Set(found)].slice(0,3).join(' + ')))guessed.push('รสชาติ');
  return guessed
 }
